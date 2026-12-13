@@ -821,6 +821,42 @@ func.func @nested_ori() -> (i32) {
 
 // -----
 
+// Negative test case: the addi/subi reassociation patterns must not combine
+// constants whose attribute type differs from the result type.
+// CHECK-LABEL: func.func @addi_subi_reassoc_attr_type_mismatch(
+//   CHECK-NOT:   arith.constant
+//       CHECK:   return
+func.func @addi_subi_reassoc_attr_type_mismatch(%x: i32)
+    -> (i32, i32, i32, i32, i32, i32, i32, i32, i32) {
+  %c0 = "test.constant"() {value = 3} : () -> i32
+  %c1 = "test.constant"() {value = 5} : () -> i32
+  %add = arith.addi %x, %c0 : i32
+  %sub_rhs = arith.subi %x, %c0 : i32
+  %sub_lhs = arith.subi %c0, %x : i32
+  // addi(addi(x, c0), c1)
+  %0 = arith.addi %add, %c1 : i32
+  // addi(subi(x, c0), c1)
+  %1 = arith.addi %sub_rhs, %c1 : i32
+  // addi(subi(c0, x), c1)
+  %2 = arith.addi %sub_lhs, %c1 : i32
+  // subi(addi(x, c0), c1)
+  %3 = arith.subi %add, %c1 : i32
+  // subi(c1, addi(x, c0))
+  %4 = arith.subi %c1, %add : i32
+  // subi(subi(x, c0), c1)
+  %5 = arith.subi %sub_rhs, %c1 : i32
+  // subi(subi(c0, x), c1)
+  %6 = arith.subi %sub_lhs, %c1 : i32
+  // subi(c1, subi(x, c0))
+  %7 = arith.subi %c1, %sub_rhs : i32
+  // subi(c1, subi(c0, x))
+  %8 = arith.subi %c1, %sub_lhs : i32
+  return %0, %1, %2, %3, %4, %5, %6, %7, %8
+      : i32, i32, i32, i32, i32, i32, i32, i32, i32
+}
+
+// -----
+
 // CHECK-LABEL: @indexCastOfSignExtend
 //       CHECK:   %[[res:.+]] = arith.index_cast %arg0 : i8 to index
 //       CHECK:   return %[[res]]
